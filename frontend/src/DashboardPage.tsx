@@ -6,6 +6,7 @@ import type {
   UpdateAccountBody,
 } from "../../shared/types";
 import { requestApi } from "./api";
+import syedWedLogo from "./images/syed-web-logo.png";
 
 type DialogName = "profile" | "password" | "delete" | null;
 
@@ -323,8 +324,8 @@ export default function DashboardPage() {
     <>
       <nav className="site-nav" aria-label="Main navigation">
         <div className="nav-inner" ref={navContainerRef}>
-          <a href="/" className="navbar-brand">
-            <img src="/images/syed-wed-logo.png" alt="SYED_WED" />
+          <a href="/" className="navbar-brand" aria-label="SYED_WED home">
+            <img src={syedWedLogo} alt="SYED_WED" />
           </a>
           <div id="primaryNav" className={`nav-links${navOpen ? " is-open" : ""}`}>
             <a href="/">Home</a>

@@ -78,12 +78,41 @@ export default function AuthPage() {
   return (
     <>
       <nav className="auth-nav" aria-label="Main navigation">
-        <a className="auth-brand" href="/">
-          SYED<span>_WED</span>
-        </a>
-        <a className="auth-nav-link" href="/dashboard">
-          Dashboard
-        </a>
+        <a className="navbar-brand" href="/">
+            <svg
+              width="190"
+              height="55"
+              viewBox="0 0 300 80"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+                <rect x="2" y="5" width="65" height="65" rx="16" fill="#102A43" />
+                <path
+                  d="M48 23 C42 15 19 17 18 30 C17 42 49 38 49 51 C49 65 23 65 15 55"
+                  fill="none"
+                  stroke="#35D0C5"
+                  strokeWidth="7"
+                  strokeLinecap="round"
+                />
+                <text x="80" y="48" fontSize="36" fontWeight="800" fill="#102A43">
+                  SYED_
+                </text>
+                <text x="190" y="48" fontSize="36" fontWeight="800" fill="#16B8B0">
+                  WED
+                </text>
+                <text
+                  x="82"
+                  y="65"
+                  fontSize="10"
+                  letterSpacing="3"
+                  fill="#64748B"
+                >
+                  LEARN • CONNECT • GROW
+                </text>
+              </svg>
+            </a>
+          <a className="auth-nav-link" href="/dashboard">
+            Dashboard
+          </a>
       </nav>
 
       <main className="auth-main">
