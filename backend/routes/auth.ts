@@ -6,7 +6,7 @@ import {
   logout,
   updateProfile,
 } from "../controllers/accountController";
-import { login, signup } from "../controllers/authController";
+import { adminSignup, login, signup } from "../controllers/authController";
 import {
   getActivity,
   getNotifications,
@@ -21,6 +21,7 @@ import {
 const router = Router();
 
 router.post("/signup", requireRequestHeader, signup);
+router.post("/admin/signup", requireRequestHeader, adminSignup);
 router.post("/login", requireRequestHeader, login);
 
 router.get("/me", requireAuth, getCurrentUser);

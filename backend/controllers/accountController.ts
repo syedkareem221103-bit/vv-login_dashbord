@@ -16,14 +16,18 @@ function publicUser(user: {
   _id: mongoose.Types.ObjectId;
   name: string;
   email: string;
+  phoneNumber?: string;
   dept: string;
+  role: PublicUser["role"];
   createdAt: Date;
 }): PublicUser {
   return {
     id: user._id.toString(),
     name: user.name,
     email: user.email,
+    phoneNumber: user.phoneNumber ?? null,
     dept: user.dept,
+    role: user.role,
     createdAt: user.createdAt.toISOString(),
   };
 }
@@ -49,7 +53,7 @@ export async function updateProfile(
   const auth = req.auth;
   const body: unknown = req.body;
   if (!auth || !isRecord(body)) {
-    res.status(400).json({ message: "Please enter your username, email, department, and current password." });
+    res.status(400).json({ message: "Please enter your username, email, and current password." });
     return;
   }
 
@@ -61,14 +65,13 @@ export async function updateProfile(
     typeof email !== "string" ||
     email.trim().length > 254 ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
-    typeof dept !== "string" ||
-    !dept.trim() ||
-    dept.trim().length > 80 ||
+    (dept !== undefined &&
+      (typeof dept !== "string" || !dept.trim() || dept.trim().length > 80)) ||
     typeof currentPassword !== "string" ||
     !currentPassword ||
     currentPassword.length > 128
   ) {
-    res.status(400).json({ message: "Enter a valid username, email, department, and current password." });
+    res.status(400).json({ message: "Enter a valid username, email, and current password." });
     return;
   }
 
@@ -89,7 +92,7 @@ export async function updateProfile(
 
   auth.user.name = name.trim();
   auth.user.email = normalizedEmail;
-  auth.user.dept = dept.trim();
+  if (typeof dept === "string") auth.user.dept = dept.trim();
 
   try {
     await auth.user.save();
@@ -103,7 +106,7 @@ export async function updateProfile(
 
   await recordAudit(
     auth.userId,
-    { title: "Profile updated", description: "Your username, email, or department was updated." },
+    { title: "Profile updated", description: "Your username or email was updated." },
     { title: "Profile updated", message: "Your account profile details were changed." }
   );
 

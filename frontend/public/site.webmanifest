@@ -1,0 +1,17 @@
+{
+  "name": "Routezy — Modern, Smart Traveling",
+  "short_name": "Routezy",
+  "description": "Book bus seats, carry QR tickets, and track your bus live.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F3EE",
+  "theme_color": "#0F2547",
+  "icons": [
+    {
+      "src": "/routezy-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import type { Request, RequestHandler } from "express";
 import User, { type IUser } from "../models/User";
 import Session from "../models/Session";
 import { hashSessionToken, readSessionCookie } from "../services/sessionService";
+import type { UserRole } from "../../shared/types";
 
 export interface AuthContext {
   user: HydratedDocument<IUser>;
@@ -82,3 +83,17 @@ export const requireSessionCsrf: RequestHandler = (req: Request, res, next) => {
   }
   next();
 };
+
+export function requireRole(...roles: UserRole[]): RequestHandler {
+  return (req, res, next) => {
+    if (!req.auth) {
+      res.status(401).json({ message: "Please log in to continue." });
+      return;
+    }
+    if (!roles.includes(req.auth.user.role)) {
+      res.status(403).json({ message: "You do not have permission to perform this action." });
+      return;
+    }
+    next();
+  };
+}

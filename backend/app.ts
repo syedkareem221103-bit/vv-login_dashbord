@@ -2,6 +2,7 @@ import express from "express";
 import { resolve } from "node:path";
 import { errorHandler } from "./middleware/errorHandler";
 import authRoutes from "./routes/auth";
+import transportRoutes from "./routes/transport";
 
 export function createApp() {
   const app = express();
@@ -15,7 +16,7 @@ export function createApp() {
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader(
       "Content-Security-Policy",
-      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+      "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
     );
     next();
   });
@@ -26,6 +27,7 @@ export function createApp() {
     next();
   });
   app.use("/api", authRoutes);
+  app.use("/api", transportRoutes);
   app.use("/api", (_req, res) => {
     res.status(404).json({ message: "API route not found." });
   });

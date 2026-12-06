@@ -1,5 +1,7 @@
+import { createServer } from "node:http";
 import { connectDatabase } from "./config/database";
 import { createApp } from "./app";
+import { attachSocketServer } from "./services/socket";
 
 const port = Number(process.env.PORT) || 3000;
 const mongoUri = process.env.MONGODB_URI;
@@ -14,8 +16,10 @@ try {
   console.log("✅ Connected to MongoDB Atlas");
 
   const app = createApp();
-  app.listen(port, () => {
-    console.log(`🚀 SYED_WED API and frontend are running at http://localhost:${port}`);
+  const httpServer = createServer(app);
+  attachSocketServer(httpServer);
+  httpServer.listen(port, () => {
+    console.log(`🚀 Routezy API and frontend are running at http://localhost:${port}`);
   });
 } catch (error) {
   const message = error instanceof Error ? error.message : "Unknown connection error";

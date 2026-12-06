@@ -42,6 +42,7 @@ export async function getNotifications(req: Request, res: Response<ApiResponse>)
     id: item._id.toString(),
     title: item.title,
     message: item.message,
+    type: item.type,
     createdAt: item.createdAt.toISOString(),
     readAt: item.readAt?.toISOString() ?? null,
   }));

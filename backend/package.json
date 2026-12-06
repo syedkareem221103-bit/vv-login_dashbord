@@ -3,11 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "seed": "bun scripts/seed.ts",
+    "set-role": "bun scripts/set-role.ts"
   },
   "dependencies": {
     "express": "^5.3.0",
-    "mongoose": "^9.13.1"
+    "mongoose": "^9.13.1",
+    "socket.io": "^4.8.4"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",

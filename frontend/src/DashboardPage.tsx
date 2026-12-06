@@ -1,14 +1,31 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { QRCodeSVG } from "qrcode.react";
 import type {
   ActivityItem,
+  MyBooking,
   NotificationItem,
   PublicUser,
+  TicketRoute,
   UpdateAccountBody,
 } from "../../shared/types";
 import { requestApi } from "./api";
-import syedWedLogo from "./images/syed-web-logo.png";
+import BusSearchView from "./BusSearchView";
+import MyTicketsView from "./MyTicketsView";
+import RoutezyLogo from "./components/RoutezyLogo";
+import { useSocket } from "./useSocket";
+
+const AdminPanelView = lazy(() => import("./AdminPanelView"));
+const DriverConsoleView = lazy(() => import("./DriverConsoleView"));
+const LiveTrackingView = lazy(() => import("./LiveTrackingView"));
 
 type DialogName = "profile" | "password" | "delete" | null;
+type DashboardView = "overview" | "search" | "tickets" | "tracking" | "driver" | "admin" | "account";
+
+interface TrackingSelection {
+  routeId: string;
+  travelDate: string;
+  route: TicketRoute;
+}
 
 interface Notice {
   text: string;
@@ -59,24 +76,56 @@ function formatDate(value: string) {
     : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
+function dateAfter(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function DashboardNavIcon({ view }: { view: DashboardView }) {
+  const iconPath: Record<DashboardView, string> = {
+    overview: "M3 11 12 3l9 8v10h-6v-6H9v6H3z",
+    search: "M5 6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v12H5V6ZM5 11h14M8 7v2M12 7v2M16 7v2M7 18v2M17 18v2M8 14h.01M16 14h.01",
+    tickets: "M4 5h16v14H4zM8 9h8M8 13h5M8 17h3",
+    tracking: "M4 20c4-7 6-10 10-10 2.7 0 4 1.5 6 4M6 4h.01M20 20h.01",
+    driver: "M3 7h18l-2 12H5L3 7ZM7 7V4h10v3M7 14h.01M17 14h.01",
+    admin: "M3 21h18M5 21V7l7-4 7 4v14M9 10h.01M15 10h.01M9 14h.01M15 14h.01",
+    account: "M20 21a8 8 0 0 0-16 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
+  };
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+      <path d={iconPath[view]} />
+    </svg>
+  );
+}
+
 export default function DashboardPage() {
   const [user, setUser] = useState<PublicUser | null>(null);
   const [csrfToken, setCsrfToken] = useState("");
   const [activity, setActivity] = useState<ActivityItem[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [myBookings, setMyBookings] = useState<MyBooking[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [dialog, setDialog] = useState<DialogName>(null);
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [navOpen, setNavOpen] = useState(false);
   const [dashboardNotice, setDashboardNotice] = useState<Notice | null>(null);
   const [formNotice, setFormNotice] = useState<Notice | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [markingNotification, setMarkingNotification] = useState<string | null>(null);
-  const profileNavRef = useRef<HTMLDivElement>(null);
-  const navContainerRef = useRef<HTMLDivElement>(null);
+  const [activeView, setActiveView] = useState<DashboardView>("overview");
+  const [searchDefaults, setSearchDefaults] = useState<{
+    from: string;
+    to: string;
+    travelDate: string;
+  } | null>(null);
+  const [ticketRefreshKey, setTicketRefreshKey] = useState(0);
+  const [trackingTrip, setTrackingTrip] = useState<TrackingSelection | null>(null);
+  const [notificationToast, setNotificationToast] = useState<NotificationItem | null>(null);
+  const { socket, connected } = useSocket(Boolean(user));
   const passwordFormRef = useRef<HTMLFormElement>(null);
   const deleteFormRef = useRef<HTMLFormElement>(null);
+  const notificationToastTimeout = useRef<number | null>(null);
+  const seenRealtimeNotifications = useRef(new Set<string>());
 
   useEffect(() => {
     let active = true;
@@ -97,6 +146,12 @@ export default function DashboardPage() {
 
         setUser(data.user);
         setCsrfToken(data.csrfToken);
+        if (
+          data.user.role === "admin" &&
+          new URLSearchParams(window.location.search).get("view") === "admin"
+        ) {
+          setActiveView("admin");
+        }
 
         const [activityResult, notificationResult] = await Promise.all([
           requestApi("/api/activity"),
@@ -135,31 +190,58 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    function closeProfileMenu(event: MouseEvent) {
-      if (event.target instanceof Node) {
-        if (!profileNavRef.current?.contains(event.target)) setProfileMenuOpen(false);
-        if (!navContainerRef.current?.contains(event.target)) setNavOpen(false);
+    const userId = user?.id;
+    if (!userId) return;
+
+    let active = true;
+    async function loadBookings() {
+      try {
+        const { response, data } = await requestApi("/api/bookings/my");
+        if (!active) return;
+        if (response.ok) {
+          setMyBookings(data.bookings ?? []);
+        } else {
+          setDashboardNotice({
+            text: data.message || "Your ticket summary could not be loaded.",
+            error: true,
+          });
+        }
+      } catch {
+        if (active) {
+          setDashboardNotice({ text: "Cannot reach the server. Your ticket summary could not be loaded.", error: true });
+        }
       }
     }
-    function closeMenusOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setProfileMenuOpen(false);
-        setNavOpen(false);
-      }
-    }
-    document.addEventListener("click", closeProfileMenu);
-    document.addEventListener("keydown", closeMenusOnEscape);
+
+    void loadBookings();
     return () => {
-      document.removeEventListener("click", closeProfileMenu);
-      document.removeEventListener("keydown", closeMenusOnEscape);
+      active = false;
     };
-  }, []);
+  }, [user?.id, ticketRefreshKey]);
 
   useEffect(() => {
-    if (profileMenuOpen) {
-      profileNavRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    if (!socket) return;
+
+    function handleNotification(notification: NotificationItem) {
+      if (seenRealtimeNotifications.current.has(notification.id)) return;
+      seenRealtimeNotifications.current.add(notification.id);
+      setNotifications((current) => [notification, ...current].slice(0, 10));
+      setUnreadCount((count) => count + 1);
+      setNotificationToast(notification);
+      if (notificationToastTimeout.current !== null) {
+        window.clearTimeout(notificationToastTimeout.current);
+      }
+      notificationToastTimeout.current = window.setTimeout(() => setNotificationToast(null), 6500);
     }
-  }, [profileMenuOpen]);
+
+    socket.on("notification:new", handleNotification);
+    return () => {
+      socket.off("notification:new", handleNotification);
+      if (notificationToastTimeout.current !== null) {
+        window.clearTimeout(notificationToastTimeout.current);
+      }
+    };
+  }, [socket]);
 
   async function refreshNotifications() {
     const { response, data } = await requestApi("/api/notifications");
@@ -172,7 +254,6 @@ export default function DashboardPage() {
   }
 
   function openDialog(name: Exclude<DialogName, null>) {
-    setProfileMenuOpen(false);
     setFormNotice(null);
     if (name === "password") {
       passwordFormRef.current?.reset();
@@ -188,7 +269,6 @@ export default function DashboardPage() {
     const body: UpdateAccountBody = {
       name: String(formData.get("name") ?? ""),
       email: String(formData.get("email") ?? ""),
-      dept: String(formData.get("dept") ?? ""),
       currentPassword: String(formData.get("currentPassword") ?? ""),
     };
 
@@ -248,7 +328,6 @@ export default function DashboardPage() {
   }
 
   async function handleLogout() {
-    setProfileMenuOpen(false);
     try {
       const { response, data } = await requestApi("/api/logout", "POST", {}, csrfToken);
       if (!response.ok) {
@@ -317,95 +396,270 @@ export default function DashboardPage() {
     );
   }
 
-  const department = user.dept || "Not set";
   const noticeClass = dashboardNotice?.error ? "dashboard-message error" : "dashboard-message";
+  const viewSubtitle: Record<DashboardView, string> = {
+    overview: "Plan your next trip, keep your tickets close, and follow your bus.",
+    search: "Choose your route and travel date to find a bus and book your seats.",
+    tickets: "Review your bookings and boarding codes.",
+    tracking: "Follow your bus along the route in real time.",
+    driver: "Broadcast trip location and verify passenger tickets.",
+    admin: "Manage buses, routes, and account roles.",
+    account: "Manage your Routezy profile and account security.",
+  };
+  const passengerNavItems: { view: DashboardView; label: string }[] = [
+    { view: "overview", label: "Overview" },
+    { view: "search", label: "Book Ticket" },
+    { view: "tickets", label: "My Trips" },
+    { view: "tracking", label: "Live Tracking" },
+    { view: "account", label: "Account details" },
+  ];
+  const navItems = user.role === "passenger"
+    ? passengerNavItems
+    : [
+    ...passengerNavItems.slice(0, 4),
+    ...(user.role === "driver" || user.role === "admin"
+      ? [{ view: "driver" as const, label: "Driver Console" }]
+      : []),
+    ...(user.role === "admin" ? [{ view: "admin" as const, label: "Admin Panel" }] : []),
+    passengerNavItems[4],
+  ];
+  const upcomingBookings = myBookings.filter(
+    (booking) => booking.bookingStatus === "confirmed" && booking.travelDate >= dateAfter(0)
+  );
+  const latestBooking =
+    upcomingBookings[0] ?? myBookings.find((booking) => booking.bookingStatus === "confirmed") ?? myBookings[0];
+  const latestRoute = latestBooking?.route;
+
+  function navigateToView(view: DashboardView) {
+    setDashboardNotice(null);
+    if (view === "tracking" && !trackingTrip) {
+      setActiveView("tickets");
+      setDashboardNotice({ text: "Choose a confirmed trip from My Trips to open live tracking." });
+      return;
+    }
+    setActiveView(view);
+  }
+
+  function searchSampleRoute(from: string, to: string) {
+    const search = { from, to, travelDate: dateAfter(1) };
+    setSearchDefaults(search);
+    setDashboardNotice(null);
+    setActiveView("search");
+  }
 
   return (
     <>
-      <nav className="site-nav" aria-label="Main navigation">
-        <div className="nav-inner" ref={navContainerRef}>
-          <a href="/" className="navbar-brand" aria-label="SYED_WED home">
-            <img src={syedWedLogo} alt="SYED_WED" />
+      <div className="dashboard-layout">
+        <aside className="dashboard-sidebar">
+          <a href="/" className="sidebar-brand" aria-label="Routezy home">
+            <RoutezyLogo />
           </a>
-          <div id="primaryNav" className={`nav-links${navOpen ? " is-open" : ""}`}>
-            <a href="/">Home</a>
-            <a href="/dashboard" className="active" aria-current="page">
-              Dashboard
-            </a>
+          <nav className="sidebar-links" aria-label="Dashboard sections">
+            {navItems.map(({ view, label }) => (
+              <button
+                key={view}
+                type="button"
+                className={`sidebar-link${activeView === view ? " is-active" : ""}`}
+                aria-current={activeView === view ? "page" : undefined}
+                title={view === "tracking" && !trackingTrip ? "Choose a trip from My Trips to start tracking" : undefined}
+                onClick={() => navigateToView(view)}
+              >
+                <DashboardNavIcon view={view} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="sidebar-account">
+            <span className="sidebar-avatar" aria-hidden="true">{user.name.trim().charAt(0).toUpperCase()}</span>
+            <span className="sidebar-account-copy">
+              <strong>{user.name}</strong>
+              <small>{user.role}</small>
+            </span>
           </div>
-          <div className="nav-actions">
+        </aside>
+
+        <div className="dashboard-content">
+          <header className="dashboard-topbar">
+            <a href="/" className="mobile-brand" aria-label="Routezy home">
+              <RoutezyLogo compact />
+            </a>
             <span className="nav-welcome">
               Welcome, <strong id="navUserName">{user.name}</strong>
             </span>
-            <div className="profile-nav-item" ref={profileNavRef}>
-              <button
-                id="profileMenuBtn"
-                className="profile-menu-btn"
-                type="button"
-                aria-label="Open account menu"
-                aria-haspopup="menu"
-                aria-expanded={profileMenuOpen}
-                aria-controls="profileMenu"
-                onClick={() => setProfileMenuOpen((isOpen) => !isOpen)}
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
-                  <circle cx="12" cy="8" r="3.5" />
-                  <path d="M5.5 20a6.5 6.5 0 0 1 13 0" />
-                </svg>
-              </button>
-              <div
-                id="profileMenu"
-                className={`profile-menu${profileMenuOpen ? "" : " hidden"}`}
-                role="menu"
-                aria-label="Account menu"
-              >
-                <div className="profile-menu-summary" role="presentation">
-                  <p><span>Username</span><strong>{user.name}</strong></p>
-                  <p><span>Email</span><strong>{user.email}</strong></p>
-                  <p><span>Department</span><strong>{department}</strong></p>
-                  <p><span>Account ID</span><strong>{user.id}</strong></p>
-                </div>
-                <button className="profile-menu-item" type="button" role="menuitem" onClick={() => openDialog("profile")}>
-                  Edit profile
-                </button>
-                <button className="profile-menu-item" type="button" role="menuitem" onClick={() => openDialog("password")}>
-                  Change password
-                </button>
-                <button className="profile-menu-item" type="button" role="menuitem" onClick={handleLogout}>
-                  Log out
-                </button>
-              </div>
-            </div>
             <button
-              id="navToggle"
-              className="nav-toggle"
+              className="btn btn-primary topbar-search-btn"
               type="button"
-              aria-label={navOpen ? "Close navigation" : "Open navigation"}
-              aria-expanded={navOpen}
-              aria-controls="primaryNav"
-              onClick={() => setNavOpen((isOpen) => !isOpen)}
+              onClick={() => navigateToView("search")}
             >
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
-                <path d="M4 7h16M4 12h16M4 17h16" />
+                <circle cx="10.8" cy="10.8" r="6.8" />
+                <path d="m16 16 4.5 4.5" />
               </svg>
+              <span>Search buses</span>
             </button>
-          </div>
-        </div>
-      </nav>
+          </header>
+
+      {notificationToast && (
+        <aside className="live-notification-toast" role="status" aria-live="polite">
+          <span className="toast-indicator" aria-hidden="true">●</span>
+          <div><strong>{notificationToast.title}</strong><p>{notificationToast.message}</p></div>
+          <button type="button" onClick={() => setNotificationToast(null)} aria-label="Dismiss notification">×</button>
+        </aside>
+      )}
 
       <main className="dashboard-main">
         <header className="dashboard-header">
           <div>
-            <p className="eyebrow">PERSONAL WORKSPACE</p>
+            <p className="eyebrow">ROUTEZY · MODERN, SMART TRAVELING</p>
             <h1>Welcome back, <span id="welcomeUserName">{user.name}</span></h1>
-            <p className="dashboard-subtitle">A clear view of your account and its settings.</p>
+            <p className="dashboard-subtitle">{viewSubtitle[activeView]}</p>
           </div>
-          <div className="header-status" aria-label="Account is active">
+          <div className="header-status" aria-label={connected ? "Live notifications connected" : "Account is active"}>
             <span className="status-dot" />
-            Active account
+            {connected ? "Live updates on" : "Active account"}
           </div>
         </header>
 
+        {activeView === "overview" && (
+          <>
+            <section className="dashboard-stat-grid" aria-label="Travel overview">
+              <article className="dashboard-stat-card">
+                <span className="dashboard-stat-icon mint-icon" aria-hidden="true">↗</span>
+                <div><p>Active trips</p><strong>{upcomingBookings.length}</strong><small>Confirmed journeys ahead</small></div>
+              </article>
+              <article className="dashboard-stat-card">
+                <span className="dashboard-stat-icon blue-icon" aria-hidden="true">▦</span>
+                <div><p>Digital tickets</p><strong>{myBookings.length}</strong><small>QR boarding passes ready</small></div>
+              </article>
+              <article className="dashboard-stat-card">
+                <span className="dashboard-stat-icon mint-icon" aria-hidden="true">●</span>
+                <div><p>Live alerts</p><strong>{unreadCount}</strong><small>Route and booking updates</small></div>
+              </article>
+            </section>
+
+            <section className="routezy-overview-grid" aria-label="Routes and live tracking">
+              <article className="surface available-routes-card">
+                <div className="section-heading">
+                  <div><p className="eyebrow">PLAN YOUR JOURNEY</p><h2>Available bus routes</h2></div>
+                  <button className="text-action" type="button" onClick={() => navigateToView("search")}>Explore all</button>
+                </div>
+                <p className="panel-intro">Start with a popular route, then choose your seats from live availability.</p>
+                <div className="route-shortcut-list">
+                  <button type="button" className="route-shortcut" onClick={() => searchSampleRoute("Bengaluru", "Mysuru")}>
+                    <span className="route-shortcut-icon" aria-hidden="true">↗</span>
+                    <span><strong>Bengaluru <i>→</i> Mysuru</strong><small>Check available buses and seats</small></span>
+                    <span className="route-shortcut-arrow" aria-hidden="true">›</span>
+                  </button>
+                  <button type="button" className="route-shortcut" onClick={() => searchSampleRoute("Mysuru", "Bengaluru")}>
+                    <span className="route-shortcut-icon" aria-hidden="true">↗</span>
+                    <span><strong>Mysuru <i>→</i> Bengaluru</strong><small>Check available buses and seats</small></span>
+                    <span className="route-shortcut-arrow" aria-hidden="true">›</span>
+                  </button>
+                </div>
+              </article>
+
+              <article className="surface live-route-card">
+                <div className="section-heading">
+                  <div><p className="eyebrow">REAL-TIME GPS</p><h2>Live route map</h2></div>
+                  <span className="live-map-badge"><span /> Live</span>
+                </div>
+                <div className="route-map-preview" aria-hidden="true">
+                  <svg viewBox="0 0 420 150" preserveAspectRatio="none">
+                    <path className="map-road" d="M-10 118 C55 65 93 132 151 81S237 29 285 69s78 10 145-38" />
+                    <path className="map-route" d="M-10 118 C55 65 93 132 151 81S237 29 285 69s78 10 145-38" />
+                    <circle cx="78" cy="93" r="7" />
+                    <circle cx="292" cy="72" r="7" />
+                    <path className="map-pin" d="M351 17c-9 0-16 7-16 16 0 12 16 26 16 26s16-14 16-26c0-9-7-16-16-16Z" />
+                    <circle className="map-pin-center" cx="351" cy="33" r="5" />
+                  </svg>
+                  <span className="map-neighborhood map-neighborhood-one">Routezy</span>
+                  <span className="map-neighborhood map-neighborhood-two">Your next stop</span>
+                </div>
+                {latestRoute ? (
+                  <div className="live-route-summary">
+                    <div><strong>{latestRoute.origin}</strong><span>to</span><strong>{latestRoute.destination}</strong></div>
+                    <p>{latestBooking?.travelDate} · {latestRoute.bus.operatorName}</p>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={latestBooking?.bookingStatus !== "confirmed"}
+                      onClick={() => {
+                        if (!latestBooking || !latestBooking.route) return;
+                        setTrackingTrip({
+                          routeId: latestBooking.routeId,
+                          travelDate: latestBooking.travelDate,
+                          route: latestBooking.route,
+                        });
+                        setActiveView("tracking");
+                      }}
+                    >
+                      Live Status
+                    </button>
+                  </div>
+                ) : (
+                  <div className="live-route-summary">
+                    <strong>Your journey, in real time</strong>
+                    <p>Book a trip to see its route and live bus location here.</p>
+                    <button type="button" className="btn btn-primary" onClick={() => navigateToView("search")}>Find a bus</button>
+                  </div>
+                )}
+              </article>
+            </section>
+
+            <section className="routezy-ticket-grid" aria-label="Digital ticket and recent alerts">
+              <article className="surface digital-ticket-card">
+                <div className="section-heading">
+                  <div><p className="eyebrow">READY TO BOARD</p><h2>Digital QR ticket</h2></div>
+                  {latestBooking && <span className={`booking-status status-${latestBooking.bookingStatus}`}>{latestBooking.bookingStatus}</span>}
+                </div>
+                {latestBooking ? (
+                  <div className="overview-boarding-pass">
+                    <div className="boarding-pass-details">
+                      <p className="boarding-route">
+                        {latestRoute ? `${latestRoute.origin} → ${latestRoute.destination}` : "Route details unavailable"}
+                      </p>
+                      <p><span>Travel date</span><strong>{latestBooking.travelDate}</strong></p>
+                      <p><span>Seats</span><strong>{latestBooking.seatsBooked.join(", ")}</strong></p>
+                      <code>{latestBooking.ticketCode}</code>
+                    </div>
+                    <div className="overview-ticket-qr">
+                      <QRCodeSVG value={latestBooking.ticketCode} size={104} level="M" includeMargin />
+                      <small>Scan to board</small>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="ticket-empty-prompt">
+                    <p>Your booked tickets and QR boarding passes will appear here.</p>
+                    <button className="text-action" type="button" onClick={() => navigateToView("search")}>Book a seat</button>
+                  </div>
+                )}
+              </article>
+
+              <article className="surface overview-alert-card">
+                <div className="section-heading">
+                  <div><p className="eyebrow">STAY IN THE LOOP</p><h2>Recent alerts</h2></div>
+                  <span className="notification-count">{unreadCount} new</span>
+                </div>
+                {notifications.length ? (
+                  <div className="overview-alert-list">
+                    {notifications.slice(0, 3).map((notification) => (
+                      <div className="overview-alert-item" key={notification.id}>
+                        <span className="alert-dot" />
+                        <div><strong>{notification.title}</strong><p>{notification.message}</p></div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="ticket-empty-prompt">
+                    <p>Booking confirmations and stop arrival alerts show up here.</p>
+                  </div>
+                )}
+              </article>
+            </section>
+          </>
+        )}
+
+        {activeView === "account" && <>
         <section className="overview-grid" aria-label="Account overview">
           <article className="overview-card status-overview">
             <div className="overview-icon" aria-hidden="true">
@@ -432,9 +686,9 @@ export default function DashboardPage() {
               <svg viewBox="0 0 24 24" fill="none"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h.01M15 10h.01M9 14h.01M15 14h.01M10 21v-4h4v4" /></svg>
             </div>
             <div>
-              <p className="overview-label">Department</p>
-              <p id="overviewDept" className="overview-value">{department}</p>
-              <p className="overview-note">Your account department</p>
+              <p className="overview-label">Phone number</p>
+              <p id="overviewPhone" className="overview-value">{user.phoneNumber || "Not provided"}</p>
+              <p className="overview-note">Your passenger contact</p>
             </div>
           </article>
         </section>
@@ -442,7 +696,7 @@ export default function DashboardPage() {
         <section className="dashboard-grid" aria-label="Account management and quick actions">
           <article className="surface account-card">
             <div className="section-heading">
-              <div><p className="eyebrow">YOUR ACCOUNT</p><h2>Account management</h2></div>
+              <div><p className="eyebrow">YOUR ACCOUNT</p><h2>{user.role === "passenger" ? "Passenger account details" : "Account management"}</h2></div>
               <span className="section-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
               </span>
@@ -450,7 +704,8 @@ export default function DashboardPage() {
             <dl className="account-details">
               <div><dt>Username</dt><dd id="accountName">{user.name}</dd></div>
               <div><dt>Email</dt><dd id="accountEmail">{user.email}</dd></div>
-              <div><dt>Department</dt><dd id="accountDept">{department}</dd></div>
+              <div><dt>Phone number</dt><dd id="accountPhone">{user.phoneNumber || "Not provided"}</dd></div>
+              <div><dt>Account type</dt><dd>{user.role}</dd></div>
               <div><dt>Account ID</dt><dd id="accountId">{user.id}</dd></div>
               <div><dt>Member since</dt><dd id="accountCreatedAt">{formatDate(user.createdAt)}</dd></div>
             </dl>
@@ -562,9 +817,56 @@ export default function DashboardPage() {
             )}
           </article>
         </section>
+        </>}
+
+        {activeView === "search" && (
+          <BusSearchView
+            csrfToken={csrfToken}
+            passengerName={user.name}
+            initialSearch={searchDefaults}
+            onBookingComplete={() => {
+              setTicketRefreshKey((key) => key + 1);
+              setActiveView("tickets");
+              setDashboardNotice({ text: "Your booking is confirmed. Your ticket is ready." });
+            }}
+          />
+        )}
+        {activeView === "tickets" && (
+          <MyTicketsView
+            refreshKey={ticketRefreshKey}
+            onTrack={(trip) => {
+              setTrackingTrip(trip);
+              setActiveView("tracking");
+            }}
+          />
+        )}
+        {activeView === "tracking" && trackingTrip && (
+          <Suspense fallback={<p className="dashboard-message" role="status">Loading live map...</p>}>
+            <LiveTrackingView
+              routeId={trackingTrip.routeId}
+              travelDate={trackingTrip.travelDate}
+              route={trackingTrip.route}
+              socket={socket}
+              connected={connected}
+              onBack={() => setActiveView("tickets")}
+            />
+          </Suspense>
+        )}
+        {activeView === "driver" && (user.role === "driver" || user.role === "admin") && (
+          <Suspense fallback={<p className="dashboard-message" role="status">Loading driver console...</p>}>
+            <DriverConsoleView csrfToken={csrfToken} socket={socket} connected={connected} />
+          </Suspense>
+        )}
+        {activeView === "admin" && user.role === "admin" && (
+          <Suspense fallback={<p className="dashboard-message" role="status">Loading admin panel...</p>}>
+            <AdminPanelView csrfToken={csrfToken} />
+          </Suspense>
+        )}
 
         <p className={noticeClass} role="status" aria-live="polite">{dashboardNotice?.text ?? ""}</p>
       </main>
+        </div>
+      </div>
 
       {dialog === "profile" && <AppDialog id="editProfileDialog" open onClose={() => setDialog(null)}>
         <form className="dialog-form" onSubmit={handleProfileUpdate}>
@@ -577,8 +879,6 @@ export default function DashboardPage() {
           <input id="editName" name="name" type="text" autoComplete="name" maxLength={80} defaultValue={user.name} required />
           <label htmlFor="editEmail">Email address</label>
           <input id="editEmail" name="email" type="email" autoComplete="email" maxLength={254} defaultValue={user.email} required />
-          <label htmlFor="editDept">Department</label>
-          <input id="editDept" name="dept" type="text" maxLength={80} defaultValue={user.dept} required />
           <label htmlFor="profileCurrentPassword">Current password <span>Required to save changes</span></label>
           <input id="profileCurrentPassword" name="currentPassword" type="password" autoComplete="current-password" maxLength={128} required />
           <p className={`form-message${formNotice?.error ? " error" : ""}`} role="status" aria-live="polite">{formNotice?.text ?? ""}</p>
