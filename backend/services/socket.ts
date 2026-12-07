@@ -186,7 +186,9 @@ export function attachSocketServer(httpServer: HttpServer): AuthenticatedSocketS
     ?.split(",")
     .map((origin) => origin.trim())
     .filter(Boolean);
-  const allowedOrigins = configuredOrigins?.length ? configuredOrigins : ["http://localhost:5173"];
+  const allowedOrigins = configuredOrigins?.length
+    ? configuredOrigins
+    : ["http://routezy.duckdns.org:5173"];
   const io = new Server<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>(
     httpServer,
     {

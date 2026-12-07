@@ -82,7 +82,7 @@ bun run dev:backend
 bun run dev:frontend
 ```
 
-Open the Vite frontend at `http://localhost:5173`. Its `/api` and `/socket.io` requests are proxied to the Express backend at `http://localhost:3000`.
+Open the Vite frontend at `http://routezy.duckdns.org:5173`. Its `/api` and `/socket.io` requests are proxied to the Express backend at `http://routezy.duckdns.org:3000`.
 
 ### Production-style local run
 
@@ -90,7 +90,7 @@ Open the Vite frontend at `http://localhost:5173`. Its `/api` and `/socket.io` r
 bun start
 ```
 
-This builds the React frontend, connects to MongoDB, and serves the frontend and API from `http://localhost:3000`.
+This builds the React frontend, connects to MongoDB, and serves the frontend and API from `http://routezy.duckdns.org:3000`.
 
 ## Useful commands
 

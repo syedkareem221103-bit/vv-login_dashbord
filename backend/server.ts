@@ -19,7 +19,7 @@ try {
   const httpServer = createServer(app);
   attachSocketServer(httpServer);
   httpServer.listen(port, () => {
-    console.log(`🚀 Routezy API and frontend are running at http://localhost:${port}`);
+    console.log(`🚀 Routezy API and frontend are running at http://routezy.duckdns.org:${port}`);
   });
 } catch (error) {
   const message = error instanceof Error ? error.message : "Unknown connection error";
