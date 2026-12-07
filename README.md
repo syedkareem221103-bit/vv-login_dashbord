@@ -43,6 +43,8 @@ Routezy is a full-stack bus ticket booking, live GPS tracking, and notification 
 
 `backend/models/Session.ts` stores expiring server-side sessions. `Activity.ts` and `Notification.ts` store account and trip events. `Bus.ts`, `Route.ts`, and `Booking.ts` support fleet management and ticketing. User roles are `passenger`, `driver`, and `admin`; new accounts default to passenger. The existing user collection and credentials are reused.
 
+The public About and Contact pages are available at `/about` and `/contact`. Administrators can edit their text, usage steps, and support contact details in the dashboard's Admin Panel. Contact details are intentionally blank until an administrator provides the official information.
+
 Routezy's inline SVG logo is in `frontend/src/components/RoutezyLogo.tsx`. To use the optional PNG, import `frontend/src/assets/routezy-logo.png` and pass its URL as the component's `imageSrc` prop; the PNG is not included in the app bundle unless used. The SVG app icon and web manifest are in `frontend/public/`.
 
 ## Requirements

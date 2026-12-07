@@ -11,6 +11,7 @@ import type {
 import { requestApi } from "./api";
 import BusSearchView from "./BusSearchView";
 import MyTicketsView from "./MyTicketsView";
+import SiteFooter from "./components/SiteFooter";
 import RoutezyLogo from "./components/RoutezyLogo";
 import { useSocket } from "./useSocket";
 
@@ -486,6 +487,18 @@ export default function DashboardPage() {
             <span className="nav-welcome">
               Welcome, <strong id="navUserName">{user.name}</strong>
             </span>
+            <a className="site-nav-link dashboard-info-nav-link" href="/about">
+              About us
+            </a>
+            <a className="site-nav-link dashboard-info-nav-link" href="/contact">
+              Contact us
+            </a>
+            <a className="return-home-link dashboard-home-link" href="/">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+                <path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7" />
+              </svg>
+              <span>Return to home</span>
+            </a>
             <button
               className="btn btn-primary topbar-search-btn"
               type="button"
@@ -865,6 +878,7 @@ export default function DashboardPage() {
 
         <p className={noticeClass} role="status" aria-live="polite">{dashboardNotice?.text ?? ""}</p>
       </main>
+          <SiteFooter />
         </div>
       </div>
 

@@ -242,6 +242,36 @@ export interface AdminOverview {
   users: AdminUserSummary[];
 }
 
+export interface SiteContent {
+  aboutTitle: string;
+  aboutIntro: string;
+  aboutDescription: string;
+  howToUse: string[];
+  contactMessage: string;
+  contactPhone: string;
+  contactEmail: string;
+  contactAddress: string;
+  contactHours: string;
+}
+
+export const DEFAULT_SITE_CONTENT: SiteContent = {
+  aboutTitle: "About Routezy",
+  aboutIntro: "Every journey should be simple, comfortable, and easy to follow.",
+  aboutDescription:
+    "Routezy helps passengers find bus routes, reserve seats, manage digital tickets, and follow trips with live updates. Drivers can share trip locations and verify tickets, while administrators keep schedules and fleet information up to date.",
+  howToUse: [
+    "Search buses by origin, destination, and travel date.",
+    "Choose a bus and available seats, then enter passenger details to book.",
+    "Open My Trips to view your booking status and digital ticket.",
+    "Use Live Tracking to follow your bus and check trip notifications.",
+  ],
+  contactMessage: "Need help with routes, bookings, or your account? Contact our support team.",
+  contactPhone: "",
+  contactEmail: "",
+  contactAddress: "",
+  contactHours: "",
+};
+
 export interface VerifiedTicket {
   id: string;
   ticketCode: string;
@@ -264,5 +294,6 @@ export interface ApiResponse {
   booking?: BookingReceipt;
   driverRoutes?: DriverRouteSummary[];
   adminOverview?: AdminOverview;
+  siteContent?: SiteContent;
   verifiedTicket?: VerifiedTicket;
 }

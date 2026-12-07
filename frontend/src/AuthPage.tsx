@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { AdminSignupBody, LoginBody, SignupBody } from "../../shared/types";
 import { requestApi } from "./api";
 import RoutezyLogo from "./components/RoutezyLogo";
+import SiteFooter from "./components/SiteFooter";
 
 type Portal = "passenger" | "admin";
 type AuthTab = "login" | "signup";
@@ -108,9 +109,23 @@ export default function AuthPage() {
         <a className="auth-home-link" href="/" aria-label="Routezy home">
           <RoutezyLogo />
         </a>
-        <a className="auth-nav-link" href="/dashboard">
-          Dashboard
-        </a>
+        <div className="auth-nav-actions">
+          <a className="site-nav-link auth-info-nav-link" href="/about">
+            About us
+          </a>
+          <a className="site-nav-link auth-info-nav-link" href="/contact">
+            Contact us
+          </a>
+          <a className="auth-nav-link" href="/dashboard">
+            Dashboard
+          </a>
+          <a className="return-home-link" href="/">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+              <path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7" />
+            </svg>
+            <span>Return to home</span>
+          </a>
+        </div>
       </nav>
 
       <main className="auth-main">
@@ -361,6 +376,7 @@ export default function AuthPage() {
           </p>
         </section>
       </main>
+      <SiteFooter />
     </>
   );
 }

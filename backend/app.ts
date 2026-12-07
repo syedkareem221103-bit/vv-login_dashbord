@@ -33,11 +33,14 @@ export function createApp() {
   });
   app.use(express.static(frontendDist, { index: false }));
 
-  app.get(["/", "/index.html", "/dashboard", "/dashboard.html"], (_req, res, next) => {
-    res.sendFile(frontendEntry, (error) => {
-      if (error) next(error);
-    });
-  });
+  app.get(
+    ["/", "/index.html", "/dashboard", "/dashboard.html", "/about", "/contact"],
+    (_req, res, next) => {
+      res.sendFile(frontendEntry, (error) => {
+        if (error) next(error);
+      });
+    }
+  );
 
   app.use(errorHandler);
   return app;

@@ -14,6 +14,7 @@ import {
 } from "../controllers/bookingController";
 import { searchRoutes } from "../controllers/routeController";
 import { getDriverRoutes } from "../controllers/driverController";
+import { getSiteContent, updateSiteContent } from "../controllers/siteContentController";
 import {
   requireAuth,
   requireRequestHeader,
@@ -23,6 +24,7 @@ import {
 
 const router = Router();
 
+router.get("/site-content", getSiteContent);
 router.get("/routes/search", searchRoutes);
 router.get("/driver/routes", requireAuth, requireRole("driver", "admin"), getDriverRoutes);
 router.post("/bookings", requireAuth, requireRequestHeader, requireSessionCsrf, createBooking);
@@ -60,6 +62,14 @@ router.post(
   createRoute
 );
 router.get("/admin/overview", requireAuth, requireRole("admin"), getAdminOverview);
+router.patch(
+  "/admin/site-content",
+  requireAuth,
+  requireRequestHeader,
+  requireSessionCsrf,
+  requireRole("admin"),
+  updateSiteContent
+);
 router.patch(
   "/admin/users/:id/role",
   requireAuth,

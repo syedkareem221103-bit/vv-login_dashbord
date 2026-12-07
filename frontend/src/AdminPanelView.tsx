@@ -6,6 +6,7 @@ import type {
   UserRole,
 } from "../../shared/types";
 import { requestApi } from "./api";
+import AdminSiteContentEditor from "./components/AdminSiteContentEditor";
 
 interface AdminPanelViewProps {
   csrfToken: string;
@@ -254,6 +255,8 @@ export default function AdminPanelView({ csrfToken }: AdminPanelViewProps) {
       </div>
 
       {notice && <p className={`passenger-notice${noticeError ? " is-error" : ""}`} role="status">{notice}</p>}
+
+      <AdminSiteContentEditor csrfToken={csrfToken} />
 
       <div className="admin-forms-grid">
         <form className="surface admin-form" onSubmit={(event) => void saveBus(event)}>
