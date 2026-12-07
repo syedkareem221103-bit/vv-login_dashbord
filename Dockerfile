@@ -16,4 +16,4 @@ USER bun
 
 EXPOSE 3000
 
-CMD ["bun", "server.ts"]
+CMD ["bun", "backend/server.ts"]
